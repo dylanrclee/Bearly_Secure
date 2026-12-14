@@ -87,7 +87,7 @@ func (handler *Handler) Upload(responseWriter http.ResponseWriter, request *http
 }
 
 func (handler *Handler) Download(responseWriter http.ResponseWriter, request *http.Request) {
-	_, ok := handler.requireAuth(responseWriter, request)
+	current, ok := handler.requireAuth(responseWriter, request)
 	if !ok {
 		return
 	}
@@ -101,7 +101,11 @@ func (handler *Handler) Download(responseWriter http.ResponseWriter, request *ht
 		handler.internalError(responseWriter, request, err)
 		return
 	}
-	if !found {
+	if found && (current.User.Role == "support" || current.User.Role == "admin") {
+		http.Redirect(responseWriter, request, CreateSignedDownloadPath(handler.downloadSigningKey, file.ID, handler.now()), http.StatusFound)
+		return
+	}
+	if !found || current.Session.UserID != file.UserID {
 		handler.fileNotFound(responseWriter)
 		return
 	}
